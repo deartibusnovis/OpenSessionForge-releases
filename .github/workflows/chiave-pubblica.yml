@@ -1,0 +1,25 @@
+name: chiave pubblica
+
+# Calcola la chiave pubblica da OSF_CHIAVE_FIRMA. Quella privata non viene mai stampata.
+on: workflow_dispatch
+
+permissions: {}
+
+jobs:
+  mostra:
+    runs-on: ubuntu-latest
+    environment: pubblicazione
+    steps:
+      - env:
+          OSF_CHIAVE_FIRMA: ${{ secrets.OSF_CHIAVE_FIRMA }}
+        run: |
+          set -euo pipefail
+          chiave() { printf '%s' "$OSF_CHIAVE_FIRMA" | tr -d '[:space:]' | base64 -d 2>/dev/null; }
+          if [ "$(chiave | wc -c)" -ne 32 ]; then
+            echo "::error::OSF_CHIAVE_FIRMA non è valida: servono 32 byte in base64 (44 caratteri). Va generata di nuovo."
+            exit 1
+          fi
+          # Involucro PKCS#8 di una chiave Ed25519; la pubblica sono gli ultimi 32 byte del risultato.
+          involucro='\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70\x04\x22\x04\x20'
+          pubblica=$({ printf "$involucro"; chiave; } | openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64)
+          echo "::notice title=Chiave pubblica::$pubblica"

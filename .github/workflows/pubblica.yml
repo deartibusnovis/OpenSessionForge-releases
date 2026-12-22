@@ -1,0 +1,65 @@
+name: pubblica
+
+# Firma e pubblica una versione già costruita e provata nel repo del codice.
+# Parte solo dopo l'approvazione dell'environment «pubblicazione», che custodisce i due segreti:
+#   OSF_CHIAVE_FIRMA  chiave di firma, 32 byte in base64
+#   OSF_TOKEN_ZIP     token con sola lettura delle Actions del repo del codice
+on:
+  workflow_dispatch:
+    inputs:
+      versione:
+        description: "Versione, per esempio 0.1.10"
+        required: true
+      esecuzione:
+        description: "Numero dell'esecuzione di app-windows sul main"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: pubblica
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    environment: pubblicazione
+    env:
+      VERSIONE: ${{ inputs.versione }}
+      ESECUZIONE: ${{ inputs.esecuzione }}
+      CODICE: flashbackpa/OpenSessionForge
+    steps:
+      - name: Prende zip e strumento di firma
+        env:
+          GH_TOKEN: ${{ secrets.OSF_TOKEN_ZIP }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSIONE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$ESECUZIONE" =~ ^[0-9]+$ ]] || { echo "::error::Dati non validi"; exit 1; }
+          stato=$(gh api "repos/$CODICE/actions/runs/$ESECUZIONE" --jq '[.path, .head_branch, .event, .conclusion] | join(" ")')
+          if [ "$stato" != ".github/workflows/app-windows.yml main push success" ]; then
+            echo "::error::Si pubblica solo un'esecuzione riuscita di app-windows sul main"
+            exit 1
+          fi
+          gh run download "$ESECUZIONE" --repo "$CODICE" --name OpenSessionForge-windows-x64 --dir zip
+          gh run download "$ESECUZIONE" --repo "$CODICE" --name osf-pubblica --dir strumento
+      - name: Firma
+        env:
+          OSF_CHIAVE_FIRMA: ${{ secrets.OSF_CHIAVE_FIRMA }}
+        run: |
+          set -euo pipefail
+          mkdir uscita
+          cp "zip/dist/OpenSessionForge-$VERSIONE-windows-x64.zip" uscita/ 2>/dev/null \
+            || cp "zip/OpenSessionForge-$VERSIONE-windows-x64.zip" uscita/
+          novita=$(find zip -name NOVITA.md)
+          chmod +x strumento/osf-pubblica
+          strumento/osf-pubblica prepara "$VERSIONE" "uscita/OpenSessionForge-$VERSIONE-windows-x64.zip" "$novita" uscita/versioni.json
+          jq -r '.dati | fromjson | .novita[0].voci[] | "- " + .' uscita/versioni.json > note.md
+          sha256sum uscita/*.zip
+      - name: Pubblica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Bozza finché gli allegati non ci sono tutti: l'app non deve trovare una versione a metà.
+          gh release create "v$VERSIONE" uscita/* --repo "$GITHUB_REPOSITORY" --draft \
+            --title "OpenSessionForge $VERSIONE" --notes-file note.md
+          gh release edit "v$VERSIONE" --repo "$GITHUB_REPOSITORY" --draft=false --latest
