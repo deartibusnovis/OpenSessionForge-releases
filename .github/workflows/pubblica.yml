@@ -70,10 +70,18 @@ jobs:
           channel: stable
       - run: powershell -ExecutionPolicy Bypass -File tool\rilascio.ps1
       - run: powershell -ExecutionPolicy Bypass -File tool\prova_aggiornamento.ps1
+      # Le versioni fino alla 0.1.33 hanno solo lo zip.
+      - if: hashFiles('app/tool/installer.ps1') != ''
+        run: |
+          powershell -ExecutionPolicy Bypass -File tool\installer.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          powershell -ExecutionPolicy Bypass -File tool\prova_installer.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: zip
-          path: app/dist/*.zip
+          path: |
+            app/dist/*.zip
+            app/dist/*-setup.exe
           if-no-files-found: error
 
   strumento:
@@ -120,7 +128,7 @@ jobs:
           chmod +x strumento/osf-pubblica
           strumento/osf-pubblica prepara "$VERSIONE" "uscita/OpenSessionForge-$VERSIONE-windows-x64.zip" strumento/NOVITA.md uscita/versioni.json
           jq -r '.dati | fromjson | .novita[0].voci[] | "- " + .' uscita/versioni.json > note.md
-          sha256sum uscita/*.zip
+          sha256sum uscita/OpenSessionForge-*
       - name: Pubblica
         env:
           GH_TOKEN: ${{ github.token }}
