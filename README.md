@@ -23,5 +23,10 @@ Download the installer (`…-setup.exe`, no administrator rights needed) or the 
 
 ## Code signing policy
 
-Published releases are not signed yet. Team roles, what gets signed and the privacy policy are in the
+Published releases are not signed yet: we are applying to SignPath Foundation. Once the project is accepted, new releases
+will be signed as follows:
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Team roles, what gets signed and the privacy policy are in the
 [Code signing policy](https://github.com/deartibusnovis/OpenSessionForge/blob/main/CODE_SIGNING.md).
