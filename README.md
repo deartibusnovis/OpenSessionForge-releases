@@ -1,7 +1,8 @@
 # OpenSessionForge-releases
 
 Versioni pubblicate di OpenSessionForge, gestore di connessioni SSH e RDP per Windows. Qui ci sono solo installer e
-zip, le novità e l'elenco firmato (`versioni.json`) che l'app legge per aggiornarsi: il codice sta in un altro repo.
+zip, le novità e l'elenco firmato (`versioni.json`) che l'app legge per aggiornarsi: il codice sta in
+[OpenSessionForge](https://github.com/deartibusnovis/OpenSessionForge).
 
 Per la prima installazione, dall'[ultima versione](../../releases/latest):
 
@@ -12,3 +13,15 @@ Per la prima installazione, dall'[ultima versione](../../releases/latest):
 Da lì in poi l'app si aggiorna da sola.
 
 Licenza Apache 2.0, inclusa nello zip.
+
+## In English
+
+Published releases of [OpenSessionForge](https://github.com/deartibusnovis/OpenSessionForge), an open source (Apache-2.0)
+connection manager for Windows: SSH, SFTP and RDP sessions in a tree with inheritable profiles, and a local encrypted vault.
+Download the installer (`…-setup.exe`, no administrator rights needed) or the portable zip from the
+[latest release](../../releases/latest).
+
+## Code signing policy
+
+Published releases are not signed yet. Team roles, what gets signed and the privacy policy are in the
+[Code signing policy](https://github.com/deartibusnovis/OpenSessionForge/blob/main/CODE_SIGNING.md).
