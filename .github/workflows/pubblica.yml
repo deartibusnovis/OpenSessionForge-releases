@@ -1,6 +1,6 @@
 name: pubblica
 
-# Costruisce la versione dal main del codice pubblico, prova la sostituzione dell'app, firma e pubblica.
+# Costruisce zip, installer e .rpm dal main del codice pubblico, prova l'aggiornamento dell'app, firma e pubblica.
 # La firma parte solo dopo l'approvazione dell'environment «pubblicazione», che custodisce OSF_CHIAVE_FIRMA
 # (32 byte in base64). Il codice si costruisce in job senza segreti e in sola lettura.
 on:
@@ -84,6 +84,39 @@ jobs:
             app/dist/*-setup.exe
           if-no-files-found: error
 
+  rpm:
+    needs: controlla
+    # La glibc di questa macchina è la minima richiesta dal pacchetto: vedi app-linux.yml nel repo del codice.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ${{ env.CODICE }}
+          ref: ${{ needs.controlla.outputs.commit }}
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+      - run: >-
+          sudo apt-get update -q && sudo apt-get install -y -q
+          clang cmake ninja-build pkg-config libgtk-3-dev rpm librsvg2-bin
+      - run: ./tool/rilascio.sh 1 "$RUNNER_TEMP/prova"
+      - run: >-
+          docker run --rm -e CI=1 -v "$GITHUB_WORKSPACE:/lavoro" -v "$RUNNER_TEMP/prova:/prova" -w /lavoro fedora:45
+          bash -c 'app/tool/prova_rpm.sh app/dist/*.rpm /tmp/schermate /prova'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rpm
+          path: app/dist/*.rpm
+          if-no-files-found: error
+
   strumento:
     needs: controlla
     runs-on: ubuntu-latest
@@ -106,7 +139,7 @@ jobs:
           if-no-files-found: error
 
   pubblica:
-    needs: [controlla, zip, strumento]
+    needs: [controlla, zip, rpm, strumento]
     runs-on: ubuntu-latest
     environment: pubblicazione
     permissions:
@@ -118,6 +151,10 @@ jobs:
           path: uscita
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: rpm
+          path: uscita
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
           name: strumento
           path: strumento
       - name: Firma
@@ -126,9 +163,9 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x strumento/osf-pubblica
-          strumento/osf-pubblica prepara "$VERSIONE" "uscita/OpenSessionForge-$VERSIONE-windows-x64.zip" strumento/NOVITA.md uscita/versioni.json
+          strumento/osf-pubblica prepara "$VERSIONE" "uscita/OpenSessionForge-$VERSIONE-windows-x64.zip" strumento/NOVITA.md uscita/versioni.json "uscita/opensessionforge-$VERSIONE-1.x86_64.rpm"
           jq -r '.dati | fromjson | .novita[0].voci[] | "- " + .' uscita/versioni.json > note.md
-          sha256sum uscita/OpenSessionForge-*
+          sha256sum uscita/OpenSessionForge-* uscita/opensessionforge-*
       - name: Pubblica
         env:
           GH_TOKEN: ${{ github.token }}
